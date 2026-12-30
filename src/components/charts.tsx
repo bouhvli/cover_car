@@ -133,13 +133,16 @@ export function TrendLine({ points, width, fmt, tip, font = FONT, label, selecte
   )
 }
 
+/** Width of an upright bar: thin on a small chart, wider when the chart has the whole page. */
+const upright = (slot: number) => Math.min(56, Math.max(24, slot * 0.22), slot * 0.65)
+
 export function Pareto({ rows, width, fmt, tip, font = FONT, label }: Common & { rows: Ranked[] }) {
   const slant = (width - 44) / rows.length < 50
   const height = 280 + (slant ? 26 : 0)
   const [left, T0, B] = [44, 14, slant ? 52 : 26]
   const plot = height - T0 - B
   const slot = (width - left) / rows.length
-  const w = Math.min(24, slot * 0.7)
+  const w = upright(slot)
   const cx = (i: number) => left + slot * (i + 0.5)
   const py = (v: number) => T0 + (1 - v) * plot
   return (
@@ -352,7 +355,7 @@ function OfFabric({ entries, width, fmt, tip, font = FONT, label, t, limit }: Co
   const left = Math.min(130, Math.max(...fabrics.map((f) => textWidth(f))) + 12)
   const ofs = rankBy(entries, 'of').slice(0, Math.max(1, Math.min(limit || 12, Math.floor((width - left) / 46)))).map((r) => r.key)
   const [H, T0] = [30, 40]
-  const cw = Math.min(110, (width - left) / ofs.length)
+  const cw = (width - left) / ofs.length
   const height = T0 + fabrics.length * H + 2
   const max = Math.max(...all.map((p) => p.qty))
   return (
@@ -382,7 +385,7 @@ function OfFabric({ entries, width, fmt, tip, font = FONT, label, t, limit }: Co
 function Weekday({ days, width, fmt, tip, font = FONT, label, t }: Common & { days: number[]; t: T }) {
   const [height, T0, B] = [210, 22, 26]
   const slot = width / 7
-  const w = Math.min(24, slot * 0.6)
+  const w = upright(slot)
   const max = Math.max(...days)
   const total = days.reduce((a, b) => a + b, 0)
   return (

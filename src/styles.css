@@ -88,7 +88,7 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--ink); ma
 .nav a.active:focus-visible { outline-color: var(--ink); }
 .main { padding: 26px clamp(16px, 2.6vw, 40px) 64px; min-width: 0; }
 .main:focus { outline: none; }
-.wrap { max-width: 1240px; margin-inline: auto; display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); }
+.wrap { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); }
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
 .tabs, .topbar { display: none; }
 
@@ -247,7 +247,7 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--ink); ma
 .how { margin-top: 10px; font-size: 0.875rem; }
 .how summary { cursor: pointer; padding: 6px 0; }
 .how p { max-width: 90ch; }
-.whatif-body { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(190px, 250px); gap: 16px 28px; margin-top: 12px; align-items: start; }
+.whatif-body { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(190px, 24%); gap: 16px 28px; margin-top: 12px; align-items: start; }
 .whatif fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .whatif legend { font-size: 0.875rem; font-weight: 500; padding: 0; margin-bottom: 4px; }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 5px; background: var(--hatch); border-radius: var(--radius); }

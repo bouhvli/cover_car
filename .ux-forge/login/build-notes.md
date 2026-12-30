@@ -41,3 +41,8 @@ Cards like a book of samples (`.swatches`): the cloth is filled in proportion to
 
 ## Sign-out (user request)
 `Account` in `app.tsx` (`.account`): the name with the sign-out piece sewn under it, on the same fabric as the project switcher. When pointed at, the piece turns white and moves 3px away from the stitching (no movement with reduced motion). On the phone's Plus page the piece is on the right of the name.
+
+## Full width (user request, replaces the centred 1240px block)
+`.wrap` has no maximum width: every page fills the space beside the menu. The OF and fabric grid fills its panel, and upright bars get wider on wide charts.
+
+Signing out from a report with unsaved changes asks first (same way as switching project). When the server cannot be reached, the app stays open and says that the session is still open.

@@ -42,6 +42,7 @@ const S = {
   // login
   signIn: ['Se connecter', 'Sign in', 'Iniciar sesión'],
   signOut: ['Se déconnecter', 'Sign out', 'Cerrar sesión'],
+  signOutFailed: ['Déconnexion impossible, votre session est toujours ouverte. Vérifiez le réseau et réessayez.', 'Could not sign out, your session is still open. Check the network and try again.', 'No se pudo cerrar la sesión, sigue abierta. Compruebe la red e inténtelo de nuevo.'],
   email: ['E-mail', 'Email', 'Correo electrónico'],
   password: ['Mot de passe', 'Password', 'Contraseña'],
   loginTitle: ['Se connecter – {app}', 'Sign in – {app}', 'Iniciar sesión – {app}'],

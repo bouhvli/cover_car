@@ -303,13 +303,29 @@ function ProjectMenu() {
   )
 }
 
+/** Only the server can end the session: when it cannot be reached, say so instead of showing the login. */
+function useSignOut() {
+  const { t, setUser, toast } = useApp()
+  return () => api('POST', '/auth/logout').then(() => setUser(null), () => toast({ text: t('signOutFailed'), bad: true }))
+}
+
 /** The name with the sign-out piece sewn to it. The piece comes loose along the stitching when pointed at. */
 function Account() {
-  const { t, user, setUser } = useApp()
+  const { t, user } = useApp()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const signOut = useSignOut()
+  const [busy, setBusy] = useState(false)
+  const start = () => {
+    // An open report may ask to stay: Shell signs out once the page is really left.
+    if (pathname.startsWith('/reports/')) return navigate('/reports', { state: { signOut: true } })
+    setBusy(true)
+    void signOut().finally(() => setBusy(false))
+  }
   return (
     <div className="account">
       <p><small>{t('myAccount')}</small> <b title={user.name}>{user.name}</b></p>
-      <button type="button" onClick={() => api('POST', '/auth/logout').finally(() => setUser(null))}>{t('signOut')}<Icon name="out" /></button>
+      <button type="button" aria-disabled={busy} onClick={() => { if (!busy) start() }}>{t('signOut')}<Icon name="out" /></button>
     </div>
   )
 }
@@ -325,6 +341,13 @@ function Shell() {
     selectProject(next)
     navigate(pathname, { replace: true }) // or a page reload would select it again
   }, [next])
+  const signOut = useSignOut()
+  const leaving: boolean = !!state?.signOut
+  useEffect(() => {
+    if (!leaving) return
+    navigate(pathname, { replace: true }) // or the next login would sign out again
+    void signOut()
+  }, [leaving])
   const main = useRef<HTMLElement>(null)
   const first = useRef(true)
   useEffect(() => {
