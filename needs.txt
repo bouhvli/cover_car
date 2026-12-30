@@ -1,0 +1,24 @@
+input:
+we should have a table (we can edit data directly from the rows without opening any form)
+date, OF, Fabric, quantity NOK (Non OK).
+
+-> List of fabric already exists (Should be editable) -> the history.
+-> OF provided.
+
+Dashboard:
+overview about the fabric.
+
+
+analysis():
+Rank the top fabric scrapped by date range and % per fabric.
+Some diagrams
+And additional analysis
+
+Report:
+a module for the reporting where the user can add blocks as he whiches,
+diagrams, text, heading blocks, and custom tables from the data.
+and the data that should show in the report should be related to the period the user defined, and we should have templates and user can create them.
+
+and a history:
+where the user can track every action on the data, and report generated and when, and by who.
+

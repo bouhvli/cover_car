@@ -1,0 +1,26 @@
+/* Login token additions. Everything else reuses the existing :root tokens in src/styles.css. */
+
+/* 1. Add this one line to the existing :root block, after --line-strong. */
+:root {
+  --field-line: var(--muted); /* --line-strong is only 2.99:1 on --page; field edges need 3:1 */
+}
+
+/* 2. Login only. Put at the top of the "login" section. */
+.login {
+  /* header and language select: dark band below 900px, as in the app's own phone header */
+  --bar: var(--ink);
+  --bar-ink: #fff;            /* name, select text, select hover edge, focus ring in the header */
+  --bar-field: #36383b;       /* same value as .topbar select */
+  --bar-line: var(--line-strong);
+
+  --press: #c99b1c;           /* Sign in while pressed. Hover stays the existing #d9ab2b */
+
+  --gap-field: 12px;          /* field to field, notice to field */
+  --gap-action: 16px;         /* last field to button, button to help */
+}
+@media (min-width: 480px) {
+  .login { --gap-field: 20px; --gap-action: 24px; }
+}
+@media (min-width: 900px) {
+  .login { --bar: transparent; --bar-ink: var(--ink); --bar-field: var(--surface); --bar-line: var(--field-line); }
+}
