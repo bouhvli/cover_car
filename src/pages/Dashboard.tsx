@@ -7,8 +7,11 @@ import { periodRange, weekRange, yearRange } from '../lib/dates'
 import { comparable, insights } from '../lib/insights'
 import { buildTable } from '../lib/tables'
 import { ticks } from '../components/charts'
-import { ChartPanel, DataTable, InsightList } from '../components/ui'
-import { PeriodPicker } from '../components/period'
+import { ChartPanel, DataTable, Heading, InsightList, Nothing } from '../components/common'
+import { PeriodHeader } from '../components/period'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card'
 
 export function Dashboard() {
   const { t, data, period, setPeriod, fmt } = useApp()
@@ -24,17 +27,19 @@ export function Dashboard() {
 
   return (
     <>
-      <div className="head"><h1>{t('dashboard')}</h1></div>
-      <PeriodPicker value={period} onChange={setPeriod} />
+      <PeriodHeader title={t('dashboard')} value={period} onChange={setPeriod} />
       {entries.length ? (
         <>
-          <Strip entries={entries} />
           <Kpis all={data.entries} range={range} />
-          <section className="panel">
-            <div className="panel-head"><h2>{t('insights')}</h2><Link className="small" to="/analysis">{t('seeAnalysis')}</Link></div>
-            <InsightList items={insights(data.entries, range, t, fmt).slice(0, 4)} />
-          </section>
-          <div className="two">
+          <Strip entries={entries} />
+          <Card>
+            <CardHeader>
+              <Heading>{t('insights')}</Heading>
+              <CardAction><Button variant="outline" size="sm" asChild><Link to="/analysis">{t('seeAnalysis')}</Link></Button></CardAction>
+            </CardHeader>
+            <CardContent><InsightList items={insights(data.entries, range, t, fmt).slice(0, 4)} /></CardContent>
+          </Card>
+          <div className="grid gap-6 *:last:nth-[odd]:col-span-full xl:grid-cols-2">
             <ChartPanel chart="share" all={data.entries} range={range} />
             <ChartPanel chart="trend" all={data.entries} range={trendRange} selected={selected} />
             <ChartPanel chart="multiples" all={data.entries} range={trendRange} />
@@ -44,20 +49,23 @@ export function Dashboard() {
             {compared && <ChartPanel chart="change" all={data.entries} range={range} />}
             <ChartPanel chart="weekday" all={data.entries} range={range} />
           </div>
-          <section className="panel">
-            <div className="panel-head"><h2>{t('latest')}</h2><Link className="small" to="/entries">{t('seeAll')}</Link></div>
-            <DataTable data={latest} />
-          </section>
-          <p className="muted small">{t('shareNote')}</p>
+          <Card>
+            <CardHeader>
+              <Heading>{t('latest')}</Heading>
+              <CardAction><Button variant="outline" size="sm" asChild><Link to="/entries">{t('seeAll')}</Link></Button></CardAction>
+            </CardHeader>
+            <CardContent><DataTable data={latest} /></CardContent>
+          </Card>
+          <p className="text-sm text-muted-foreground">{t('shareNote')}</p>
         </>
       ) : (
-        <div className="panel empty"><p>{t('noScrap')}</p><Link className="btn primary" to="/entries">{t('addEntries')}</Link></div>
+        <Card><Nothing text={t('noScrap')}><Button asChild><Link to="/entries">{t('addEntries')}</Link></Button></Nothing></Card>
       )}
     </>
   )
 }
 
-/** The total, unrolled to scale: each piece is one fabric, the tape below counts metres. */
+/** The total to scale: each part is one fabric, the ruler below counts metres. */
 function Strip({ entries }: { entries: Entry[] }) {
   const { t, fmt } = useApp()
   const [open, setOpen] = useState<number | null>(null)
@@ -67,28 +75,34 @@ function Strip({ entries }: { entries: Entry[] }) {
   const marks = ticks(total, 5).filter((v) => v < total * 0.93)
   const shown = open === null ? null : rows[open]
   return (
-    <section>
-      <div className="strip-head">
-        <strong>{t('stripTitle', { x: fmt.num(total) })}</strong>
-        <span className="muted" aria-live="polite">{shown && `${shown.key}: ${fmt.num(shown.qty)} m, ${fmt.pct(shown.share)}`}</span>
-      </div>
-      <div className="strip" onMouseLeave={() => setOpen(null)}>
-        {rows.map((r, i) => (
-          <button
-            key={r.key} type="button" style={{ flex: `${r.qty} 1 0` }} aria-label={`${r.key}: ${fmt.num(r.qty)} m, ${fmt.pct(r.share)}`}
-            onMouseEnter={() => setOpen(i)} onFocus={() => setOpen(i)} onBlur={() => setOpen(null)} onClick={() => setOpen(i)}
-          >
-            <span><b>{r.key}</b>{fmt.num(r.qty)} m</span>
-          </button>
-        ))}
-      </div>
-      <div className="tape" aria-hidden="true">
-        {marks.map((v) => <i key={v} style={{ left: `${(v / total) * 100}%` }} />)}
-        {marks.map((v) => <span key={v} style={{ left: `${(v / total) * 100}%` }}>{fmt.num(v)}</span>)}
-        <i style={{ right: 0 }} />
-        <span style={{ right: 0, transform: 'none' }}>{fmt.num(total)} m</span>
-      </div>
-    </section>
+    <Card>
+      <CardHeader>
+        <Heading>{t('stripTitle', { x: fmt.num(total) })}</Heading>
+        <CardDescription aria-live="polite" className="min-h-5 tabular-nums">{shown && `${shown.key}: ${fmt.num(shown.qty)} m, ${fmt.pct(shown.share)}`}</CardDescription>
+      </CardHeader>
+      <CardContent className="gap-1">
+        <div className="flex h-14 gap-0.5" onMouseLeave={() => setOpen(null)}>
+          {rows.map((r, i) => (
+            <button
+              key={r.key} type="button" style={{ flex: `${r.qty} 1 0` }} aria-label={`${r.key}: ${fmt.num(r.qty)} m, ${fmt.pct(r.share)}`}
+              className={cn(
+                '@container-[size] flex min-w-[3px] cursor-default items-center overflow-hidden text-left text-xs whitespace-nowrap outline-none first:rounded-l-md last:rounded-r-md hover:opacity-85 focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring',
+                i ? 'bg-chart-1 text-white' : 'bg-chart-2 text-foreground',
+              )}
+              onMouseEnter={() => setOpen(i)} onFocus={() => setOpen(i)} onBlur={() => setOpen(null)} onClick={() => setOpen(i)}
+            >
+              <span className="hidden px-2 @min-[70px]:block"><b className="block text-sm font-medium">{r.key}</b>{fmt.num(r.qty)} m</span>
+            </button>
+          ))}
+        </div>
+        <div className="relative h-6 border-t text-xs text-muted-foreground tabular-nums" aria-hidden="true">
+          {marks.map((v, i) => (
+            <span key={v} className={cn('absolute top-0 border-l pt-1.5 whitespace-nowrap', i === 0 && 'pl-1')} style={{ left: `${(v / total) * 100}%` }}><span className={cn('block', i > 0 && '-translate-x-1/2')}>{fmt.num(v)}</span></span>
+          ))}
+          <span className="absolute top-0 right-0 border-r pt-1.5 pr-1">{fmt.num(total)} m</span>
+        </div>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -96,15 +110,20 @@ export function Kpis({ all, range, compare = true }: { all: Entry[]; range: Rang
   const { t, fmt } = useApp()
   const s = summarize(inRange(all, range))
   const delta = change(s.total, sum(inRange(all, comparable(all, range).before)))
+  const cards: { label: string; value: string; note?: string }[] = [
+    { label: t('totalNok'), value: `${fmt.num(s.total)} m`, note: compare ? (delta === null ? t('noPrevious') : t('vsPrevious', { x: fmt.signedPct(delta) })) : undefined },
+    { label: t('fabricsWithScrap'), value: fmt.num(s.fabrics) },
+    { label: t('topFabric'), value: s.top?.key ?? '-' },
+    { label: t('topShare'), value: s.top ? fmt.pct(s.top.share) : '-' },
+  ]
   return (
-    <dl className="kpis">
-      <div>
-        <dt>{t('totalNok')}</dt>
-        <dd>{fmt.num(s.total)} m{compare && <small>{delta === null ? t('noPrevious') : t('vsPrevious', { x: fmt.signedPct(delta) })}</small>}</dd>
-      </div>
-      <div><dt>{t('fabricsWithScrap')}</dt><dd>{fmt.num(s.fabrics)}</dd></div>
-      <div><dt>{t('topFabric')}</dt><dd>{s.top?.key ?? '-'}</dd></div>
-      <div><dt>{t('topShare')}</dt><dd>{s.top ? fmt.pct(s.top.share) : '-'}</dd></div>
-    </dl>
+    <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
+      {cards.map((c) => (
+        <Card key={c.label} size="sm" className="gap-2">
+          <CardHeader><CardDescription>{c.label}</CardDescription><p className="text-2xl font-semibold wrap-anywhere tabular-nums">{c.value}</p></CardHeader>
+          {c.note && <CardFooter className="mt-auto text-xs text-muted-foreground">{c.note}</CardFooter>}
+        </Card>
+      ))}
+    </div>
   )
 }

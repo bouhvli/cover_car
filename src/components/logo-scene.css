@@ -1,0 +1,66 @@
+/* At rest: the logo and its table. Everything that only exists while moving is hidden. */
+.logo-scene .roll, .logo-scene .feed { fill: #fff; }
+.logo-scene .scrap, .logo-scene .measure { fill: var(--primary); }
+.logo-scene .stitches { fill: none; stroke: var(--sidebar); stroke-width: 3; stroke-dasharray: 3 2; }
+.logo-scene .gap { stroke: var(--sidebar); stroke-width: 24.04; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.logo-scene .feed { transform: translateX(-106px) skewX(-45deg); }
+.logo-scene :is(.stitches, .measure, .cutter) { opacity: 0; }
+.logo-scene :is(.scrap, .stitches, .blade) { transform-box: fill-box; transform-origin: center; }
+.logo-scene .measure { transform-box: fill-box; transform-origin: left; }
+.logo-scene .feed { transform-box: fill-box; transform-origin: bottom; }
+
+/* One loop: 0-32 % feed and push the old scrap off, 38-54 % cut, 54-62 % the piece turns into scrap, then the logo stays still. */
+@media (prefers-reduced-motion: no-preference) {
+  .logo-scene.is-playing :is(.scrap, .feed, .measure, .stitches, .gap, .cutter, .blade) { animation: 7s linear 0.8s infinite; }
+  .logo-scene.is-playing .scrap { animation-name: scene-scrap; }
+  .logo-scene.is-playing .feed { animation-name: scene-feed; }
+  .logo-scene.is-playing .measure { animation-name: scene-measure; }
+  .logo-scene.is-playing .stitches { animation-name: scene-roll; }
+  .logo-scene.is-playing .gap { animation-name: scene-gap; }
+  .logo-scene.is-playing .cutter { animation-name: scene-cutter; }
+  .logo-scene.is-playing .blade { animation-name: scene-blade; }
+}
+
+/* The fabric starts exactly under the roll's own slanted tail, straightens as it comes out, and stays until the cut piece takes its place. */
+@keyframes scene-feed {
+  0%, 4% { transform: translateX(-106px) skewX(-45deg); }
+  32%, 54% { transform: translateX(0) skewX(0); }
+  54.01%, 100% { transform: translateX(-106px) skewX(-45deg); }
+}
+/* A quarter turn: the length of fabric that comes out, on a roll of this size. */
+@keyframes scene-roll {
+  0%, 3% { opacity: 0; transform: rotate(0); }
+  4% { opacity: 0.55; transform: rotate(0); }
+  32% { opacity: 0.55; transform: rotate(-80deg); }
+  36%, 100% { opacity: 0; transform: rotate(-80deg); }
+}
+@keyframes scene-measure {
+  0%, 4% { opacity: 1; transform: scaleX(0); }
+  32%, 54% { opacity: 1; transform: none; }
+  60%, 100% { opacity: 0; transform: none; }
+}
+/* Touched by the fabric at 13 %, over the edge at 28 %. */
+@keyframes scene-scrap {
+  0%, 13% { transform: none; }
+  27% { transform: translate(53px, 0); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  42% { transform: translate(104px, 330px) rotate(150deg); fill: var(--primary); opacity: 1; }
+  42.01%, 54% { transform: none; fill: #fff; opacity: 0; }
+  54.01% { transform: none; fill: #fff; opacity: 1; animation-timing-function: ease-out; }
+  58% { transform: translate(9px, -5px) rotate(5deg); fill: var(--primary); animation-timing-function: ease-in; }
+  62%, 100% { transform: none; fill: var(--primary); }
+}
+@keyframes scene-cutter {
+  0%, 33% { opacity: 0; transform: translate(100px, -100px); }
+  38% { opacity: 1; transform: translate(62px, -62px); animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1); }
+  53% { opacity: 1; transform: none; animation-timing-function: ease-in; }
+  60%, 100% { opacity: 0; transform: translate(70px, -96px); }
+}
+@keyframes scene-blade {
+  0%, 38% { transform: rotate(0); }
+  53%, 100% { transform: rotate(-540deg); }
+}
+@keyframes scene-gap {
+  0%, 39% { stroke-dashoffset: 1; animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1); }
+  53%, 54% { stroke-dashoffset: 0; }
+  54.01%, 100% { stroke-dashoffset: 1; }
+}

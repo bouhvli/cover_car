@@ -19,6 +19,8 @@ const C = {
 }
 /** Light to dark: more metres. */
 export const SHADES = ['#fbeec4', '#f1d27a', '#e5b93f', '#b98c14', '#7a5a00']
+/** Text that stays readable on a shade. */
+export const onShade = (level: number) => (level > 3 ? '#ffffff' : C.ink)
 export const shade = (v: number, max: number) => Math.min(4, Math.ceil((v / max) * 5) - 1)
 
 export type Tip = (tip: { x: number; y: number; title: string; lines: string[] } | null) => void
@@ -29,9 +31,9 @@ interface Common {
   font?: string
   label: string
 }
-const FONT = "Barlow, 'Segoe UI', sans-serif"
+const FONT = "'Inter Variable', 'Segoe UI', sans-serif"
 
-const textWidth = (s: string, size = 13) => s.length * size * 0.56
+const textWidth = (s: string, size = 13) => s.length * size * 0.6
 
 /** Column or bar with a rounded data end and a square base. */
 function bar(x: number, y: number, w: number, h: number, dir: 'right' | 'up') {
@@ -372,7 +374,7 @@ function OfFabric({ entries, width, fmt, tip, font = FONT, label, t, limit }: Co
             return (
               <g key={of} onMouseEnter={() => p && tip?.({ x: x + cw / 2, y, title: `OF ${of}, ${f}`, lines: [`${fmt.num(p.qty)} m`, `${t('entries')}: ${p.entries}`] })} onMouseLeave={() => tip?.(null)}>
                 <rect x={x + 1} y={y + 1} width={cw - 2} height={H - 2} rx={2} fill={p ? SHADES[level] : '#f4f4f2'} />
-                {p && <text x={x + cw / 2} y={y + 20} textAnchor="middle" fill={level > 3 ? '#ffffff' : C.ink}>{fmt.num(p.qty)}</text>}
+                {p && <text x={x + cw / 2} y={y + 20} textAnchor="middle" fill={onShade(level)}>{fmt.num(p.qty)}</text>}
               </g>
             )
           })}

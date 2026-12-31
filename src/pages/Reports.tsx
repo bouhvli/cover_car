@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { PlusIcon, Trash2Icon } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../app'
 import type { Block, ReportSummary, Template } from '../lib/types'
@@ -6,7 +7,14 @@ import { api, codeOf } from '../lib/api'
 import { errorText } from '../lib/i18n'
 import { periodRange } from '../lib/dates'
 import { DateRange } from '../components/period'
-import { Dialog, Field, Icon, IconButton } from '../components/ui'
+import { Check, Choose, FormDialog, FormField, Heading, IconButton, Loading, Nothing, PageHeader, STACKED } from '../components/common'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { FieldError } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
 export const newId = () => crypto.randomUUID().slice(0, 8)
 
@@ -41,64 +49,67 @@ export function Reports() {
 
   return (
     <>
-      <div className="head">
-        <h1>{t('reports')}</h1>
-        <button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('newReport')}</button>
-      </div>
-      {error && <p className="error" role="alert">{errorText(t, error)}</p>}
-      <section className="panel">
-        {!reports ? !error && <p className="empty" role="status">{t('loading')}</p> : !reports.length ? <p className="empty">{t('noReports')}</p> : (
-          <table className="list cards">
-            <thead>
-              <tr><th scope="col">{t('title')}</th><th scope="col">{t('period')}</th><th scope="col">{t('by')}</th><th scope="col">{t('updated')}</th><th><span className="sr">{t('action')}</span></th></tr>
-            </thead>
-            <tbody>
-              {reports.map((r) => (
-                <tr key={r.id}>
-                  <td><Link to={`/reports/${r.id}`}>{r.title}</Link> {!r.shared && <span className="tag">{t('private')}</span>}</td>
-                  <td>{fmt.date(r.from)} - {fmt.date(r.to)}</td>
-                  <td>{r.ownerName}</td>
-                  <td>{fmt.dateTime(r.updatedAt)}</td>
-                  <td className="num"><IconButton icon="trash" label={`${t('delete')} ${r.title}`} onClick={() => setDeleting(r)} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <PageHeader title={t('reports')}><Button onClick={() => setCreating(true)}><PlusIcon />{t('newReport')}</Button></PageHeader>
+      {error && <FieldError>{errorText(t, error)}</FieldError>}
+      <Card>
+        {!reports ? !error && <Loading text={t('loading')} /> : !reports.length ? <Nothing text={t('noReports')} /> : (
+          <CardContent>
+            <Table className={STACKED}>
+              <TableHeader>
+                <TableRow>{(['title', 'period', 'by', 'updated'] as const).map((k) => <TableHead key={k} scope="col">{t(k)}</TableHead>)}<TableHead><span className="sr-only">{t('action')}</span></TableHead></TableRow>
+              </TableHeader>
+              <TableBody>
+                {reports.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell className="whitespace-normal"><Link className="font-medium underline-offset-4 hover:underline" to={`/reports/${r.id}`}>{r.title}</Link> {!r.shared && <Badge variant="outline">{t('private')}</Badge>}</TableCell>
+                    <TableCell className="tabular-nums">{fmt.date(r.from)} - {fmt.date(r.to)}</TableCell>
+                    <TableCell>{r.ownerName}</TableCell>
+                    <TableCell className="tabular-nums">{fmt.dateTime(r.updatedAt)}</TableCell>
+                    <TableCell className="md:text-right"><IconButton icon={Trash2Icon} label={`${t('delete')} ${r.title}`} className="max-md:-ml-2.5" onClick={() => setDeleting(r)} /></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
         )}
-      </section>
+      </Card>
 
-      <section className="panel">
-        <div className="panel-head"><h2>{t('templates')}</h2></div>
-        {!templates.length ? <p className="muted">{t('noTemplates')}</p> : (
-          <table className="cards">
-            <thead><tr><th scope="col">{t('name')}</th><th scope="col">{t('by')}</th><th scope="col">{t('shared')}</th><th><span className="sr">{t('action')}</span></th></tr></thead>
-            <tbody>
-              {templates.map((x) => (
-                <tr key={x.id}>
-                  <td><strong>{x.name}</strong></td>
-                  <td>{x.ownerName}</td>
-                  <td>
-                    <label className="check">
-                      <input
-                        type="checkbox" checked={x.shared} disabled={x.ownerId !== user.id} aria-label={`${t('shared')}, ${x.name}`}
-                        onChange={(e) => api('PATCH', `/templates/${x.id}`, { shared: e.target.checked }).then(load).catch(fail)}
-                      />
-                      <span aria-hidden="true">{t(x.shared ? 'shared' : 'private')}</span>
-                    </label>
-                  </td>
-                  <td className="num"><IconButton icon="trash" label={`${t('delete')} ${x.name}`} onClick={() => api('DELETE', `/templates/${x.id}`).then(load).catch(fail)} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
+      <Card>
+        <CardHeader><Heading>{t('templates')}</Heading></CardHeader>
+        <CardContent>
+          {!templates.length ? <p className="text-muted-foreground">{t('noTemplates')}</p> : (
+            <Table className={STACKED}>
+              <TableHeader>
+                <TableRow>{(['name', 'by', 'shared'] as const).map((k) => <TableHead key={k} scope="col">{t(k)}</TableHead>)}<TableHead><span className="sr-only">{t('action')}</span></TableHead></TableRow>
+              </TableHeader>
+              <TableBody>
+                {templates.map((x) => (
+                  <TableRow key={x.id}>
+                    <TableCell className="font-medium whitespace-normal">{x.name}</TableCell>
+                    <TableCell>{x.ownerName}</TableCell>
+                    <TableCell>
+                      <span className="flex items-center gap-2">
+                        <Switch
+                          checked={x.shared} disabled={x.ownerId !== user.id} aria-label={`${t('shared')}, ${x.name}`}
+                          onCheckedChange={(shared) => void api('PATCH', `/templates/${x.id}`, { shared }).then(load).catch(fail)}
+                        />
+                        <span aria-hidden="true">{t(x.shared ? 'shared' : 'private')}</span>
+                      </span>
+                    </TableCell>
+                    <TableCell className="md:text-right"><IconButton icon={Trash2Icon} label={`${t('delete')} ${x.name}`} className="max-md:-ml-2.5" onClick={() => void api('DELETE', `/templates/${x.id}`).then(load).catch(fail)} /></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
       {creating && <NewReport templates={templates} onClose={() => setCreating(false)} />}
       {deleting && (
-        <Dialog title={t('deleteReport', { x: deleting.title })} submit={t('delete')} danger onClose={() => setDeleting(undefined)} onSubmit={() => api('DELETE', `/reports/${deleting.id}`).then(load)}>
+        <FormDialog title={t('deleteReport', { x: deleting.title })} submit={t('delete')} danger onClose={() => setDeleting(undefined)} onSubmit={() => api('DELETE', `/reports/${deleting.id}`).then(load)}>
           <p>{t('deleteReportHelp')}</p>
-        </Dialog>
+        </FormDialog>
       )}
     </>
   )
@@ -113,7 +124,7 @@ function NewReport({ templates, onClose }: { templates: Template[]; onClose: () 
   const [frozen, setFrozen] = useState(true)
   const [shared, setShared] = useState(true)
   return (
-    <Dialog
+    <FormDialog
       title={t('newReport')} submit={t('create')} onClose={onClose}
       onSubmit={async () => {
         const blocks = template === 'standard' ? standard() : (templates.find((x) => String(x.id) === template)?.blocks ?? [])
@@ -121,20 +132,16 @@ function NewReport({ templates, onClose }: { templates: Template[]; onClose: () 
         navigate(`/reports/${id}`)
       }}
     >
-      <Field label={t('title')}><input required autoFocus maxLength={200} pattern=".*\S.*" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
-      <div className="pair"><DateRange {...range} onChange={setRange} /></div>
-      <Field label={t('template')}>
-        <select value={template} onChange={(e) => setTemplate(e.target.value)}>
-          <option value="standard">{t('tplStandard')}</option>
-          <option value="blank">{t('tplBlank')}</option>
-          {templates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-        </select>
-      </Field>
-      <div>
-        <label className="check"><input type="checkbox" checked={frozen} onChange={(e) => setFrozen(e.target.checked)} />{t('freeze')}</label>
-        <p className="muted small">{t('freezeHelp')}</p>
-      </div>
-      <label className="check"><input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />{t('shareWith')}</label>
-    </Dialog>
+      <FormField label={t('title')}><Input required autoFocus maxLength={200} pattern=".*\S.*" value={title} onChange={(e) => setTitle(e.target.value)} /></FormField>
+      <div className="grid grid-cols-2 gap-3"><DateRange {...range} onChange={setRange} /></div>
+      <FormField label={t('template')}>
+        <Choose
+          value={template} onChange={setTemplate}
+          options={[{ value: 'standard', label: t('tplStandard') }, { value: 'blank', label: t('tplBlank') }, ...templates.map((x) => ({ value: String(x.id), label: x.name }))]}
+        />
+      </FormField>
+      <Check label={t('freeze')} help={t('freezeHelp')} checked={frozen} onChange={setFrozen} />
+      <Check label={t('shareWith')} checked={shared} onChange={setShared} />
+    </FormDialog>
   )
 }

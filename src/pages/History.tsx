@@ -3,7 +3,11 @@ import { useApp } from '../app'
 import type { LogLine } from '../lib/types'
 import { api, codeOf } from '../lib/api'
 import { errorText, hasKey, type Fmt, type Key, type T } from '../lib/i18n'
-import { DateInput, Dialog, Field, PieceSwitch } from '../components/ui'
+import { Choose, DateInput, Filters, FormDialog, FormField, Loading, Nothing, PageHeader, Segmented, STACKED } from '../components/common'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { FieldError } from '@/components/ui/field'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
 const PAGE = 50
 const FIELDS: [column: string, label: Key][] = [
@@ -61,55 +65,56 @@ export function History() {
 
   return (
     <>
-      <div className="head"><h1>{t('history')}</h1></div>
-      <div className="filterbar" role="search">
-        <PieceSwitch
-          label={t('project')} height={50} pad={0.75} value={filter.scope} onChange={(scope) => set({ scope })}
-          options={[{ value: 'project', text: t('thisProject'), width: 118 }, { value: 'all', text: t('allProjects'), width: 156 }]}
-        />
-        <Field label={t('what')} className={filter.entity && 'on'}>
-          <select value={filter.entity} onChange={(e) => set({ entity: e.target.value })}>
-            <option value="">{t('all')}</option>
-            {['entry', 'fabric', 'report', 'export', 'template', 'project', 'user'].map((k) => <option key={k} value={k}>{word('e_', k)}</option>)}
-          </select>
-        </Field>
-        <Field label={t('who')} className={filter.user && 'on'}>
-          <select value={filter.user} onChange={(e) => set({ user: e.target.value })}>
-            <option value="">{t('all')}</option>
-            {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-          </select>
-        </Field>
-        <Field label={t('from')} className={filter.from && 'on'}><DateInput optional value={filter.from} onCommit={(from) => set({ from })} /></Field>
-        <Field label={t('to')} className={filter.to && 'on'}><DateInput optional value={filter.to} onCommit={(to) => set({ to })} /></Field>
-      </div>
-      {(filter.entity || filter.user || filter.from || filter.to) && (
-        <div className="found"><button className="link" onClick={() => set({ entity: '', user: '', from: '', to: '' })}>{t('clearFilters')}</button></div>
-      )}
-      {error && <p className="error" role="alert">{errorText(t, error)}</p>}
-      <section className="panel">
-        {!lines ? !error && <p className="empty" role="status">{t('loading')}</p> : !lines.length ? <p className="empty">{t('noHistory')}</p> : (
-          <div className="scroll"><table className="cards">
-            <thead>
-              <tr><th scope="col">{t('when')}</th><th scope="col">{t('who')}</th><th scope="col">{t('action')}</th><th scope="col">{t('what')}</th><th scope="col">{t('details')}</th><th><span className="sr">{t('restore')}</span></th></tr>
-            </thead>
-            <tbody>
-              {lines.map((l) => (
-                <tr key={l.id}>
-                  <td style={{ whiteSpace: 'nowrap' }}>{fmt.dateTime(l.at)}</td>
-                  <td>{l.userName}</td>
-                  <td>{word('a_', l.action)}</td>
-                  <td>{word('e_', l.entity)} <strong>{l.label}</strong>{filter.scope === 'all' && l.projectName && l.entity !== 'project' && <span className="muted"> ({l.projectName})</span>}</td>
-                  <td className="small"><Details line={l} /></td>
-                  <td className="num">{canRestore(l) && <button className="btn" onClick={() => setAsking(l)}>{t(l.action === 'create' ? 'undoCreate' : 'restore')}</button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table></div>
+      <PageHeader
+        title={t('history')}
+        onClear={!!(filter.entity || filter.user || filter.from || filter.to) && (() => set({ entity: '', user: '', from: '', to: '' }))}
+        filters={
+          <Filters role="search">
+            <Segmented
+              label={t('project')} value={filter.scope} onChange={(scope) => set({ scope })} className="col-span-full max-md:w-full"
+              options={[{ value: 'project', label: t('thisProject') }, { value: 'all', label: t('allProjects') }]}
+            />
+            <FormField label={t('what')} className="md:w-32!">
+              <Choose
+                value={filter.entity} onChange={(entity) => set({ entity })}
+                options={[{ value: '', label: t('all') }, ...['entry', 'fabric', 'report', 'export', 'template', 'project', 'user'].map((k) => ({ value: k, label: word('e_', k) }))]}
+              />
+            </FormField>
+            <FormField label={t('who')} className="md:w-32!">
+              <Choose value={filter.user} onChange={(user) => set({ user })} options={[{ value: '', label: t('all') }, ...users.map((u) => ({ value: String(u.id), label: u.name }))]} />
+            </FormField>
+            <FormField label={t('from')} className="md:w-36!"><DateInput optional value={filter.from} onCommit={(from) => set({ from })} /></FormField>
+            <FormField label={t('to')} className="md:w-36!"><DateInput optional value={filter.to} onCommit={(to) => set({ to })} /></FormField>
+          </Filters>
+        }
+      />
+      {error && <FieldError>{errorText(t, error)}</FieldError>}
+      <Card>
+        {!lines ? !error && <Loading text={t('loading')} /> : !lines.length ? <Nothing text={t('noHistory')} /> : (
+          <CardContent>
+            <Table className={STACKED}>
+              <TableHeader>
+                <TableRow>{(['when', 'who', 'action', 'what', 'details'] as const).map((k) => <TableHead key={k} scope="col">{t(k)}</TableHead>)}<TableHead><span className="sr-only">{t('restore')}</span></TableHead></TableRow>
+              </TableHeader>
+              <TableBody>
+                {lines.map((l) => (
+                  <TableRow key={l.id}>
+                    <TableCell className="tabular-nums">{fmt.dateTime(l.at)}</TableCell>
+                    <TableCell>{l.userName}</TableCell>
+                    <TableCell>{word('a_', l.action)}</TableCell>
+                    <TableCell className="whitespace-normal">{word('e_', l.entity)} <strong className="font-medium">{l.label}</strong>{filter.scope === 'all' && l.projectName && l.entity !== 'project' && <span className="text-muted-foreground"> ({l.projectName})</span>}</TableCell>
+                    <TableCell className="whitespace-normal"><Details line={l} /></TableCell>
+                    <TableCell className="md:text-right">{canRestore(l) && <Button variant="outline" size="sm" onClick={() => setAsking(l)}>{t(l.action === 'create' ? 'undoCreate' : 'restore')}</Button>}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            {more && <Button variant="outline" className="self-center" onClick={() => load(lines.at(-1)!.id)}>{t('showMore')}</Button>}
+          </CardContent>
         )}
-        {more && lines && <div className="empty"><button className="btn" onClick={() => load(lines.at(-1)!.id)}>{t('showMore')}</button></div>}
-      </section>
+      </Card>
       {asking && (
-        <Dialog
+        <FormDialog
           title={t(asking.action === 'create' ? 'undoCreateAsk' : 'restoreAsk')} submit={t(asking.action === 'create' ? 'delete' : 'restore')} danger={asking.action === 'create'} onClose={() => setAsking(undefined)}
           onSubmit={async () => {
             await api('POST', `/history/${asking.id}/restore`)
@@ -119,8 +124,8 @@ export function History() {
         >
           <p>{fmt.dateTime(asking.at)}, {asking.userName}: {word('a_', asking.action)}, {word('e_', asking.entity)} <strong>{asking.label}</strong></p>
           <Details line={asking} />
-          <p className="muted small">{t(asking.action === 'create' ? 'undoCreateHelp' : 'restoreHelp')}</p>
-        </Dialog>
+          <p className="text-muted-foreground">{t(asking.action === 'create' ? 'undoCreateHelp' : 'restoreHelp')}</p>
+        </FormDialog>
       )}
     </>
   )
@@ -148,7 +153,7 @@ function Details({ line: l }: { line: LogLine }) {
   return (
     <ul>
       {out.map((o, i) => (
-        <li key={i}><span className="muted">{o.label}:</span> {o.old !== undefined && <><del>{o.old}</del> <span aria-hidden="true">→</span> </>}{o.value}</li>
+        <li key={i}><span className="text-muted-foreground">{o.label}:</span> {o.old !== undefined && <><del>{o.old}</del> <span aria-hidden="true">→</span> </>}{o.value}</li>
       ))}
     </ul>
   )

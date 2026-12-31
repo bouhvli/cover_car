@@ -1,17 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { PlusIcon, Trash2Icon } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../app'
 import type { Project, User } from '../lib/types'
 import { api, codeOf } from '../lib/api'
 import { errorText } from '../lib/i18n'
-import { Dialog, Field, Icon, IconButton, LanguageSwitch } from '../components/ui'
+import { Choose, FormDialog, FormField, Heading, IconButton, LanguageSwitch, PageHeader, STACKED } from '../components/common'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
+import { FieldTitle } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Separator } from '@/components/ui/separator'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
 export function Settings() {
   const { t } = useApp()
   return (
     <>
-      <h1>{t('settings')}</h1>
-      <div className="two">
+      <PageHeader title={t('settings')} />
+      <div className="grid items-start gap-6 xl:grid-cols-2">
         <Account />
         <Projects />
       </div>
@@ -26,24 +34,26 @@ function Account() {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   return (
-    <section className="panel stack">
-      <h2>{t('myAccount')}</h2>
-      <p>{user.name}<br /><span className="muted">{user.email}</span></p>
-      <div className="field">
-        <span aria-hidden="true">{t('language')}</span>
-        <LanguageSwitch lang={user.lang} label={t('language')} onChange={(lang) => api<User>('PATCH', '/auth/me', { lang }).then(setUser, fail)} />
-      </div>
-      <div><button className="btn" onClick={() => { setCurrent(''); setNext(''); setOpen(true) }}>{t('resetPassword')}</button></div>
+    <Card>
+      <CardHeader><Heading>{t('myAccount')}</Heading></CardHeader>
+      <CardContent className="items-start gap-5">
+        <p><span className="font-medium">{user.name}</span><br /><span className="text-muted-foreground">{user.email}</span></p>
+        <div className="grid gap-2">
+          <FieldTitle aria-hidden="true">{t('language')}</FieldTitle>
+          <LanguageSwitch lang={user.lang} label={t('language')} onChange={(lang) => void api<User>('PATCH', '/auth/me', { lang }).then(setUser, fail)} />
+        </div>
+        <Button variant="outline" onClick={() => { setCurrent(''); setNext(''); setOpen(true) }}>{t('resetPassword')}</Button>
+      </CardContent>
       {open && (
-        <Dialog
+        <FormDialog
           title={t('resetPassword')} submit={t('save')} onClose={() => setOpen(false)}
           onSubmit={() => api('POST', '/auth/password', { current, next }).then(() => toast({ text: t('passwordChanged') }))}
         >
-          <Field label={t('currentPassword')}><input type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} /></Field>
-          <Field label={`${t('newPassword')} (${t('min8')})`}><input type="password" autoComplete="new-password" required minLength={8} maxLength={72} value={next} onChange={(e) => setNext(e.target.value)} /></Field>
-        </Dialog>
+          <FormField label={t('currentPassword')}><Input type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} /></FormField>
+          <FormField label={`${t('newPassword')} (${t('min8')})`}><Input type="password" autoComplete="new-password" required minLength={8} maxLength={72} value={next} onChange={(e) => setNext(e.target.value)} /></FormField>
+        </FormDialog>
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -66,7 +76,7 @@ export function NewProject() {
   }, [state, pathname, navigate])
   return (
     <form
-      className="stack"
+      className="grid gap-4"
       onSubmit={async (e) => {
         e.preventDefault()
         setError('')
@@ -80,17 +90,13 @@ export function NewProject() {
       }}
     >
       {!projects.length && <p>{t('noProjects')}</p>}
-      <div className="pair">
-        <Field label={t('newProject')}><input ref={input} required maxLength={80} pattern=".*\S.*" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <Field label={t('copyFabrics')}>
-          <select value={copy} onChange={(e) => setCopy(e.target.value)}>
-            <option value="">{t('startEmpty')}</option>
-            {projects.map((p) => <option key={p.id} value={p.id}>{t('copyFrom', { x: p.name })}</option>)}
-          </select>
-        </Field>
+      <div className="grid items-start gap-4 sm:grid-cols-2">
+        <FormField label={t('newProject')} error={error}><Input ref={input} required maxLength={80} pattern=".*\S.*" value={name} onChange={(e) => setName(e.target.value)} /></FormField>
+        <FormField label={t('copyFabrics')}>
+          <Choose value={copy} onChange={setCopy} options={[{ value: '', label: t('startEmpty') }, ...projects.map((p) => ({ value: String(p.id), label: t('copyFrom', { x: p.name }) }))]} />
+        </FormField>
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
-      <div><button className="btn primary"><Icon name="plus" />{t('create')}</button></div>
+      <Button type="submit" className="justify-self-start"><PlusIcon />{t('create')}</Button>
     </form>
   )
 }
@@ -101,31 +107,36 @@ function Projects() {
   const [deleting, setDeleting] = useState<Project>()
   const [name, setName] = useState('')
   return (
-    <section className="panel stack">
-      <h2>{t('projects')}</h2>
-      {projects.length > 0 && (
-        <ul>
-          {projects.map((p) => (
-            <li key={p.id} className="row" style={{ borderBottom: '1px solid var(--line)', padding: '6px 0', flexWrap: 'nowrap' }}>
-              <strong style={{ marginRight: 'auto', minWidth: 0, overflowWrap: 'anywhere' }}>{p.name}</strong>
-              <button className="btn quiet" aria-label={`${t('rename')} ${p.name}`} onClick={() => { setName(p.name); setRenaming(p) }}>{t('rename')}</button>
-              <IconButton icon="trash" label={`${t('delete')} ${p.name}`} onClick={() => setDeleting(p)} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <NewProject />
+    <Card>
+      <CardHeader><Heading>{t('projects')}</Heading></CardHeader>
+      <CardContent className="gap-5">
+        {projects.length > 0 && (
+          <>
+            <ul className="divide-y">
+              {projects.map((p) => (
+                <li key={p.id} className="flex items-center gap-1 py-1.5 first:pt-0">
+                  <span className="mr-auto min-w-0 font-medium wrap-anywhere">{p.name}</span>
+                  <Button variant="ghost" size="sm" aria-label={`${t('rename')} ${p.name}`} onClick={() => { setName(p.name); setRenaming(p) }}>{t('rename')}</Button>
+                  <IconButton icon={Trash2Icon} label={`${t('delete')} ${p.name}`} onClick={() => setDeleting(p)} />
+                </li>
+              ))}
+            </ul>
+            <Separator />
+          </>
+        )}
+        <NewProject />
+      </CardContent>
       {renaming && (
-        <Dialog title={t('rename')} submit={t('save')} onClose={() => setRenaming(undefined)} onSubmit={() => api('PATCH', `/projects/${renaming.id}`, { name: name.trim() }).then(() => reloadProjects())}>
-          <Field label={t('name')}><input required autoFocus maxLength={80} pattern=".*\S.*" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        </Dialog>
+        <FormDialog title={t('rename')} submit={t('save')} onClose={() => setRenaming(undefined)} onSubmit={() => api('PATCH', `/projects/${renaming.id}`, { name: name.trim() }).then(() => reloadProjects())}>
+          <FormField label={t('name')}><Input required autoFocus maxLength={80} pattern=".*\S.*" value={name} onChange={(e) => setName(e.target.value)} /></FormField>
+        </FormDialog>
       )}
       {deleting && (
-        <Dialog title={t('deleteProject', { x: deleting.name })} submit={t('delete')} danger onClose={() => setDeleting(undefined)} onSubmit={() => api('DELETE', `/projects/${deleting.id}`).then(() => reloadProjects())}>
+        <FormDialog title={t('deleteProject', { x: deleting.name })} submit={t('delete')} danger onClose={() => setDeleting(undefined)} onSubmit={() => api('DELETE', `/projects/${deleting.id}`).then(() => reloadProjects())}>
           <p>{t('deleteProjectHelp')}</p>
-        </Dialog>
+        </FormDialog>
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -146,49 +157,51 @@ function Users() {
   useEffect(() => void load(), [load])
   const open = () => setForm({ name: '', email: '', password: '' })
   const passwordField = (
-    <Field label={`${t('password')} (${t('min8')})`}>
-      <input type="password" autoComplete="new-password" required minLength={8} maxLength={72} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-    </Field>
+    <FormField label={`${t('password')} (${t('min8')})`}>
+      <Input type="password" autoComplete="new-password" required minLength={8} maxLength={72} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+    </FormField>
   )
   return (
-    <section className="panel">
-      <div className="panel-head">
-        <h2>{t('users')}</h2>
-        <button className="btn" onClick={() => { open(); setCreating(true) }}><Icon name="plus" />{t('newUser')}</button>
-      </div>
-      <p className="muted small">{t('usersIntro')}</p>
-      <table className="cards">
-        <thead><tr><th scope="col">{t('name')}</th><th scope="col">{t('email')}</th><th scope="col">{t('active')}</th><th><span className="sr">{t('action')}</span></th></tr></thead>
-        <tbody>
-          {users.map((u) => (
-            <tr key={u.id}>
-              <td><strong>{u.name}</strong>{u.id === user.id && <span className="muted"> ({t('you')})</span>}</td>
-              <td>{u.email}</td>
-              <td>{t(u.active ? 'active' : 'inactive')}</td>
-              <td className="num">
-                {u.id !== user.id && (
-                  <>
-                    <button className="btn quiet" onClick={() => { open(); setResetting(u) }}>{t('resetPassword')}</button>
-                    <button className="btn quiet" onClick={() => api('PATCH', `/users/${u.id}`, { active: !u.active }).then(load).catch(fail)}>{t(u.active ? 'deactivate' : 'activate')}</button>
-                  </>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <Card>
+      <CardHeader>
+        <Heading>{t('users')}</Heading>
+        <CardDescription>{t('usersIntro')}</CardDescription>
+        <CardAction><Button variant="outline" onClick={() => { open(); setCreating(true) }}><PlusIcon />{t('newUser')}</Button></CardAction>
+      </CardHeader>
+      <CardContent>
+        <Table className={STACKED}>
+          <TableHeader><TableRow>{(['name', 'email', 'active'] as const).map((k) => <TableHead key={k} scope="col">{t(k)}</TableHead>)}<TableHead><span className="sr-only">{t('action')}</span></TableHead></TableRow></TableHeader>
+          <TableBody>
+            {users.map((u) => (
+              <TableRow key={u.id}>
+                <TableCell><span className="font-medium">{u.name}</span>{u.id === user.id && <span className="text-muted-foreground"> ({t('you')})</span>}</TableCell>
+                <TableCell className="wrap-anywhere">{u.email}</TableCell>
+                <TableCell><Badge variant={u.active ? 'secondary' : 'outline'}>{t(u.active ? 'active' : 'inactive')}</Badge></TableCell>
+                <TableCell className="md:text-right">
+                  {u.id !== user.id && (
+                    <span className="inline-flex flex-wrap gap-1 max-md:-ml-2.5">
+                      <Button variant="ghost" size="sm" onClick={() => { open(); setResetting(u) }}>{t('resetPassword')}</Button>
+                      <Button variant="ghost" size="sm" onClick={() => void api('PATCH', `/users/${u.id}`, { active: !u.active }).then(load).catch(fail)}>{t(u.active ? 'deactivate' : 'activate')}</Button>
+                    </span>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
       {creating && (
-        <Dialog title={t('newUser')} submit={t('create')} onClose={() => setCreating(false)} onSubmit={() => api('POST', '/users', { ...form, name: form.name.trim(), email: form.email.trim() }).then(load)}>
-          <Field label={t('name')}><input required autoFocus maxLength={80} pattern=".*\S.*" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-          <Field label={t('email')}><input type="email" autoComplete="off" required maxLength={200} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+        <FormDialog title={t('newUser')} submit={t('create')} onClose={() => setCreating(false)} onSubmit={() => api('POST', '/users', { ...form, name: form.name.trim(), email: form.email.trim() }).then(load)}>
+          <FormField label={t('name')}><Input required autoFocus maxLength={80} pattern=".*\S.*" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></FormField>
+          <FormField label={t('email')}><Input type="email" autoComplete="off" required maxLength={200} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></FormField>
           {passwordField}
-        </Dialog>
+        </FormDialog>
       )}
       {resetting && (
-        <Dialog title={`${t('resetPassword')}, ${resetting.name}`} submit={t('save')} onClose={() => setResetting(undefined)} onSubmit={() => api('PATCH', `/users/${resetting.id}`, { password: form.password }).then(() => toast({ text: t('passwordChanged') }))}>
+        <FormDialog title={`${t('resetPassword')}, ${resetting.name}`} submit={t('save')} onClose={() => setResetting(undefined)} onSubmit={() => api('PATCH', `/users/${resetting.id}`, { password: form.password }).then(() => toast({ text: t('passwordChanged') }))}>
           {passwordField}
-        </Dialog>
+        </FormDialog>
       )}
-    </section>
+    </Card>
   )
 }

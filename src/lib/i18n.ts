@@ -13,6 +13,8 @@ const S = {
   history: ['Historique', 'History', 'Historial'],
   settings: ['Réglages', 'Settings', 'Ajustes'],
   more: ['Plus', 'More', 'Más'],
+  menu: ['Menu', 'Menu', 'Menú'],
+  notifications: ['Notifications', 'Notifications', 'Notificaciones'],
   project: ['Projet', 'Project', 'Proyecto'],
   skip: ['Aller au contenu', 'Skip to content', 'Ir al contenido'],
   // general
@@ -52,6 +54,8 @@ const S = {
   showPassword: ['Afficher le mot de passe', 'Show password', 'Mostrar contraseña'],
   hidePassword: ['Masquer le mot de passe', 'Hide password', 'Ocultar contraseña'],
   capsLockOn: ['Les majuscules sont verrouillées.', 'Caps Lock is on.', 'El bloqueo de mayúsculas está activado.'],
+  pauseAnimation: ['Arrêter l’animation', 'Pause the animation', 'Pausar la animación'],
+  playAnimation: ['Lancer l’animation', 'Play the animation', 'Reproducir la animación'],
   loginSlow: ['La connexion prend plus de temps que d’habitude. Patientez.', 'This is taking longer than usual. Please wait.', 'Está tardando más de lo habitual. Espere.'],
   loginHelp: ['Mot de passe oublié, pas de compte ou compte désactivé\u00a0? Un\u00a0collègue peut vous aider dans Réglages\u00a0> Utilisateurs.', 'Forgotten password, no account or account deactivated? A\u00a0colleague can help in Settings\u00a0> Users.', '¿Olvidó la contraseña, no tiene cuenta o está desactivada? Un compañero puede ayudarle en Ajustes\u00a0> Usuarios.'],
   loginEndedRead: ['Votre session est terminée. Reconnectez-vous pour revenir à votre page.', 'Your session ended. Sign in to return to your page.', 'Su sesión ha terminado. Inicie sesión para volver a su página.'],

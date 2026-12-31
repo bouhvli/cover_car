@@ -1,7 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 
 /** Serves /api during development with the same code Vercel runs. */
 function apiDev(): Plugin {
@@ -48,7 +50,8 @@ function apiDev(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), apiDev()],
+  plugins: [react(), tailwindcss(), apiDev()],
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   build: { chunkSizeWarningLimit: 1200 },
   test: { include: ['tests/**/*.test.ts'] },
 } as any)

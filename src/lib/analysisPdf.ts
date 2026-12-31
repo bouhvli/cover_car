@@ -3,7 +3,7 @@ import type { Fmt, T } from './i18n'
 import type { PdfBlock } from './export'
 import { change, inRange, rankBy, sum, weeklyMatrix } from './stats'
 import { comparable, decisions, vitalFew } from './insights'
-import { DEFAULT_LIMIT, SHADES, shade } from '../components/charts'
+import { DEFAULT_LIMIT, onShade, SHADES, shade } from '../components/charts'
 
 const MAX_WEEKS = 14 // columns that stay readable on an A4 page
 
@@ -32,7 +32,7 @@ export function analysisPages(all: Entry[], range: Range, t: T, fmt: Fmt, simula
       },
       fill: (row, col) => {
         const v = col > 0 && col <= shown.length ? m.rows[row].cells[from + col - 1] : 0
-        return v ? [SHADES[shade(v, m.max)], shade(v, m.max) > 3 ? '#ffffff' : '#252628'] : undefined
+        return v ? [SHADES[shade(v, m.max)], onShade(shade(v, m.max))] : undefined
       },
     })
   }

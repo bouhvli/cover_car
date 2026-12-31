@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, ChevronDownIcon, PlusIcon, XIcon } from 'lucide-react'
 import { useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { useApp } from '../app'
 import type { Block, ChartKind, Entry, Range, Report, TableSource } from '../lib/types'
@@ -7,7 +8,15 @@ import { errorText, type Key } from '../lib/i18n'
 import { buildTable, columnsOf } from '../lib/tables'
 import { insights } from '../lib/insights'
 import { CHART_QUESTION, CHART_TITLE, DEFAULT_LIMIT, drawChart, emptyText, HAS_LIMIT, legendOf } from '../components/charts'
-import { ChartFrame, DataTable, Dialog, Downloads, Field, Icon, IconButton, InsightList, Legend } from '../components/ui'
+import { ChartFrame, Check, Choose, DataTable, Downloads, FormDialog, FormField, Heading, IconButton, InsightList, Legend, Loading, Nothing, useReturnFocus } from '../components/common'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { FieldLegend, FieldSeparator, FieldSet } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { DateRange } from '../components/period'
 import { Kpis } from './Dashboard'
 import { newId } from './Reports'
@@ -24,6 +33,9 @@ const make: Record<Block['type'], () => Block> = {
   table: () => ({ id: newId(), type: 'table', source: 'ranking', title: '', columns: [], fabrics: [], limit: 0 }),
   pagebreak: () => ({ id: newId(), type: 'pagebreak' }),
 }
+
+/** Text of the report that only looks like a field when it is used. */
+const GHOST = '-ml-2.5 border-transparent bg-transparent shadow-none hover:border-input'
 
 type Draft = Pick<Report, 'title' | 'from' | 'to' | 'blocks' | 'shared' | 'frozen'>
 const draftOf = ({ title, from, to, blocks, shared, frozen }: Report): Draft => ({ title, from, to, blocks, shared, frozen })
@@ -56,8 +68,8 @@ export function ReportEditor() {
     return () => window.removeEventListener('beforeunload', stop)
   }, [dirty])
 
-  if (error) return <div className="empty"><p>{errorText(t, error)}</p><button className="btn" onClick={() => navigate('/reports')}>{t('reports')}</button></div>
-  if (!report || !draft || other) return <p className="empty" role="status">{t('loading')}</p>
+  if (error) return <Nothing text={errorText(t, error)}><Button variant="outline" onClick={() => navigate('/reports')}>{t('reports')}</Button></Nothing>
+  if (!report || !draft || other) return <Loading text={t('loading')} />
 
   const sameData = draft.frozen && report.frozen && report.snapshot && draft.from === report.from && draft.to === report.to
   const range: Range = { from: draft.from, to: draft.to, asOf: sameData ? localDay(report.snapshotAt!) : undefined }
@@ -106,72 +118,73 @@ export function ReportEditor() {
 
   return (
     <>
-      <div className="head">
-        <button className="btn quiet" onClick={() => navigate('/reports')}>{t('reports')}</button>
-        <div className="row">
-          <span className="muted small" role="status">{dirty ? t('unsaved') : ''}</span>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button variant="ghost" className="-ml-2.5" onClick={() => navigate('/reports')}><ArrowLeftIcon />{t('reports')}</Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-sm text-muted-foreground" role="status">{dirty ? t('unsaved') : ''}</span>
           <Downloads busy={busy} onPick={download} />
-          <button className="btn primary" disabled={!dirty || !!busy} onClick={() => save()}>{t(busy === 'save' ? 'saving' : 'save')}</button>
+          <Button disabled={!dirty || !!busy} onClick={() => save()}>{t(busy === 'save' ? 'saving' : 'save')}</Button>
         </div>
       </div>
 
-      <div className="editor">
-        <article className="paper">
-          <div>
-            <input className="paper-title" aria-label={t('title')} maxLength={200} value={draft.title} onChange={(e) => set({ title: e.target.value })} />
-            <p className="muted">{project.name}, {fmt.date(range.from)} - {fmt.date(range.to)}</p>
-          </div>
-          {!draft.blocks.length && <p className="empty">{t('emptyReport')}</p>}
-          {draft.blocks.map((b, i) => (
-            <section className="block" key={b.id} aria-label={t(NAMES[b.type])} ref={(el) => {
-              if (el && added.current === b.id) {
-                added.current = ''
-                el.scrollIntoView({ block: 'center' })
-                el.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true })
-              }
-            }}>
-              <div className="block-bar">
-                <span>{t(NAMES[b.type])}</span>
-                <IconButton icon="up" label={t('moveUp')} disabled={i === 0} onClick={() => move(i, -1)} />
-                <IconButton icon="down" label={t('moveDown')} disabled={i === draft.blocks.length - 1} onClick={() => move(i, 1)} />
-                <IconButton icon="close" label={t('removeBlock')} onClick={() => set({ blocks: draft.blocks.filter((_, n) => n !== i) })} />
-              </div>
-              <BlockView block={b} entries={entries} range={range} onChange={(next) => setBlock(i, next)} />
-            </section>
-          ))}
-        </article>
-
-        <aside className="tools">
-          <section className="panel stack">
-            <h2>{t('addBlock')}</h2>
-            <div className="adders">
-              {(Object.keys(NAMES) as Block['type'][]).map((type) => (
-                <button key={type} className="btn" onClick={() => (type === 'chart' ? setPicking(true) : append(make[type]()))}>
-                  <Icon name="plus" />{t(NAMES[type])}
-                </button>
-              ))}
-            </div>
-            <button className="btn" disabled={!draft.blocks.length} onClick={() => setNaming(true)}>{t('saveAsTemplate')}</button>
-          </section>
-          <section className="panel stack">
-            <h2>{t('period')}</h2>
-            <DateRange {...range} onChange={(r) => set(r)} />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <Card role="article" className="min-w-0 md:[--card-spacing:--spacing(8)]">
+          <CardContent className="gap-4">
             <div>
-              <label className="check"><input type="checkbox" checked={draft.frozen} onChange={(e) => set({ frozen: e.target.checked })} />{t('freeze')}</label>
-              <p className="muted small">{sameData ? t('frozenAt', { x: fmt.dateTime(report.snapshotAt!) }) : t(draft.frozen ? 'freezeHelp' : 'live')}</p>
+              <Input className={cn(GHOST, 'h-11 text-2xl font-semibold tracking-tight md:text-2xl')} aria-label={t('title')} maxLength={200} value={draft.title} onChange={(e) => set({ title: e.target.value })} />
+              <p className="text-muted-foreground">{project.name}, {fmt.date(range.from)} - {fmt.date(range.to)}</p>
             </div>
-            {sameData && <button className="btn" disabled={!!busy} onClick={() => save({ refresh: true })}>{t('refresh')}</button>}
-            <label className="check">
-              <input type="checkbox" checked={draft.shared} disabled={report.ownerId !== user.id} onChange={(e) => set({ shared: e.target.checked })} />{t('shareWith')}
-            </label>
-          </section>
+            {!draft.blocks.length && <Nothing text={t('emptyReport')} />}
+            {draft.blocks.map((b, i) => (
+              <section className="border-t border-dashed border-transparent pt-1 focus-within:border-border hover:border-border" key={b.id} aria-label={t(NAMES[b.type])} ref={(el) => {
+                if (el && added.current === b.id) {
+                  added.current = ''
+                  el.scrollIntoView({ block: 'center' })
+                  el.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true })
+                }
+              }}>
+                <div className="flex items-center gap-0.5 text-muted-foreground">
+                  <span className="mr-auto text-xs">{t(NAMES[b.type])}</span>
+                  <IconButton icon={ArrowUpIcon} size="icon-sm" label={t('moveUp')} disabled={i === 0} onClick={() => move(i, -1)} />
+                  <IconButton icon={ArrowDownIcon} size="icon-sm" label={t('moveDown')} disabled={i === draft.blocks.length - 1} onClick={() => move(i, 1)} />
+                  <IconButton icon={XIcon} size="icon-sm" label={t('removeBlock')} onClick={() => set({ blocks: draft.blocks.filter((_, n) => n !== i) })} />
+                </div>
+                <BlockView block={b} entries={entries} range={range} onChange={(next) => setBlock(i, next)} />
+              </section>
+            ))}
+          </CardContent>
+        </Card>
+
+        <aside className="grid gap-4 lg:sticky lg:top-4">
+          <Card size="sm">
+            <CardHeader><Heading>{t('addBlock')}</Heading></CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+                {(Object.keys(NAMES) as Block['type'][]).map((type) => (
+                  <Button key={type} variant="outline" className="justify-start" onClick={() => (type === 'chart' ? setPicking(true) : append(make[type]()))}>
+                    <PlusIcon />{t(NAMES[type])}
+                  </Button>
+                ))}
+              </div>
+              <Button variant="secondary" disabled={!draft.blocks.length} onClick={() => setNaming(true)}>{t('saveAsTemplate')}</Button>
+            </CardContent>
+          </Card>
+          <Card size="sm">
+            <CardHeader><Heading>{t('period')}</Heading></CardHeader>
+            <CardContent className="gap-4">
+              <DateRange {...range} onChange={(r) => set(r)} />
+              <Check label={t('freeze')} help={sameData ? t('frozenAt', { x: fmt.dateTime(report.snapshotAt!) }) : t(draft.frozen ? 'freezeHelp' : 'live')} checked={draft.frozen} onChange={(frozen) => set({ frozen })} />
+              {sameData && <Button variant="outline" disabled={!!busy} onClick={() => save({ refresh: true })}>{t('refresh')}</Button>}
+              <Check label={t('shareWith')} checked={draft.shared} disabled={report.ownerId !== user.id} onChange={(shared) => set({ shared })} />
+            </CardContent>
+          </Card>
         </aside>
       </div>
 
       {picking && <ChartPicker entries={entries} range={range} onClose={() => setPicking(false)} onPick={(chart) => { setPicking(false); append({ id: newId(), type: 'chart', chart, title: '', fabrics: [], limit: DEFAULT_LIMIT[chart] }) }} />}
       {naming && <SaveTemplate blocks={draft.blocks} onClose={() => setNaming(false)} />}
       {blocker.state === 'blocked' && (
-        <Dialog title={t('leaveUnsaved')} submit={t('leave')} danger onClose={() => blocker.state === 'blocked' && blocker.reset()} onSubmit={() => blocker.proceed()} />
+        <FormDialog title={t('leaveUnsaved')} submit={t('leave')} danger onClose={() => blocker.state === 'blocked' && blocker.reset()} onSubmit={() => blocker.proceed()} />
       )}
     </>
   )
@@ -185,25 +198,22 @@ const localDay = (iso: string) => {
 /** Every chart, drawn with the report's own data, with the question it answers. */
 function ChartPicker({ entries, range, onPick, onClose }: { entries: Entry[]; range: Range; onPick: (c: ChartKind) => void; onClose: () => void }) {
   const { t, fmt } = useApp()
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const d = ref.current!
-    if (!d.open) d.showModal()
-    return () => d.close()
-  }, [])
+  const giveBack = useReturnFocus()
   return (
-    <dialog ref={ref} className="picker-dialog" aria-labelledby="picker-title" onCancel={(e) => { e.preventDefault(); onClose() }}>
-      <div className="panel-head"><h2 id="picker-title">{t('chooseChart')}</h2><IconButton icon="close" label={t('close')} onClick={onClose} /></div>
-      <div className="gallery">
-        {(Object.keys(CHART_TITLE) as ChartKind[]).map((c) => (
-          <button key={c} type="button" onClick={() => onPick(c)}>
-            <strong>{t(CHART_TITLE[c])}</strong>
-            <span>{t(CHART_QUESTION[c])}</span>
-            <span className="thumb" aria-hidden="true">{drawChart({ chart: c, fabrics: [], limit: Math.min(6, DEFAULT_LIMIT[c]) }, entries, range, t, { width: 460, fmt }) ?? <em>{t(emptyText(c))}</em>}</span>
-          </button>
-        ))}
-      </div>
-    </dialog>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
+      <DialogContent aria-describedby={undefined} closeLabel={t('close')} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-5xl" onCloseAutoFocus={giveBack}>
+        <DialogHeader><DialogTitle className="text-lg">{t('chooseChart')}</DialogTitle></DialogHeader>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {(Object.keys(CHART_TITLE) as ChartKind[]).map((c) => (
+            <Button key={c} type="button" variant="outline" className="grid h-auto grid-rows-[auto_auto_1fr] justify-stretch gap-1 p-4 text-left whitespace-normal" onClick={() => onPick(c)}>
+              <span>{t(CHART_TITLE[c])}</span>
+              <span className="font-normal text-muted-foreground">{t(CHART_QUESTION[c])}</span>
+              <span className="mt-2 block h-32 overflow-hidden font-normal text-muted-foreground [&_svg]:size-full!" aria-hidden="true">{drawChart({ chart: c, fabrics: [], limit: Math.min(6, DEFAULT_LIMIT[c]) }, entries, range, t, { width: 460, fmt }) ?? t(emptyText(c))}</span>
+            </Button>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -212,16 +222,27 @@ function SaveTemplate({ blocks, onClose }: { blocks: Block[]; onClose: () => voi
   const [name, setName] = useState('')
   const [shared, setShared] = useState(true)
   return (
-    <Dialog
+    <FormDialog
       title={t('saveAsTemplate')} submit={t('save')} onClose={onClose}
       onSubmit={async () => {
         await api('POST', '/templates', { name: name.trim(), blocks, shared })
         toast({ text: t('templateSaved') })
       }}
     >
-      <Field label={t('name')}><input required autoFocus maxLength={120} pattern=".*\S.*" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-      <label className="check"><input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />{t('shareWith')}</label>
-    </Dialog>
+      <FormField label={t('name')}><Input required autoFocus maxLength={120} pattern=".*\S.*" value={name} onChange={(e) => setName(e.target.value)} /></FormField>
+      <Check label={t('shareWith')} checked={shared} onChange={setShared} />
+    </FormDialog>
+  )
+}
+
+/** Settings of a block, folded until they are needed. */
+function Folded({ children }: { children: ReactNode }) {
+  const { t } = useApp()
+  return (
+    <Collapsible className="mb-3">
+      <CollapsibleTrigger asChild><Button variant="ghost" size="sm" className="group/fold -ml-2.5">{t('options')}<ChevronDownIcon className="transition-transform group-data-[state=open]/fold:rotate-180" /></Button></CollapsibleTrigger>
+      <CollapsibleContent><div className="mt-1 grid gap-4 rounded-lg border bg-muted/50 p-4">{children}</div></CollapsibleContent>
+    </Collapsible>
   )
 }
 
@@ -230,39 +251,33 @@ function BlockView({ block: b, entries, range, onChange }: { block: Block; entri
   switch (b.type) {
     case 'heading':
       return (
-        <div className="row" style={{ flexWrap: 'nowrap' }}>
-          <input className={'ghost h' + b.level} value={b.text} maxLength={300} placeholder={t('headingPlaceholder')} aria-label={t('bHeading')} onChange={(e) => onChange({ ...b, text: e.target.value })} />
-          <select style={{ width: 'auto' }} aria-label={t('size')} value={b.level} onChange={(e) => onChange({ ...b, level: e.target.value === '1' ? 1 : 2 })}>
-            <option value={1}>{t('large')}</option>
-            <option value={2}>{t('small')}</option>
-          </select>
+        <div className="flex items-center gap-2">
+          <Input className={cn(GHOST, 'font-semibold', b.level === 1 ? 'text-xl md:text-xl' : 'text-base md:text-base')} value={b.text} maxLength={300} placeholder={t('headingPlaceholder')} aria-label={t('bHeading')} onChange={(e) => onChange({ ...b, text: e.target.value })} />
+          <Choose<1 | 2> className="w-28 shrink-0" aria-label={t('size')} value={b.level} onChange={(level) => onChange({ ...b, level })} options={[{ value: 1, label: t('large') }, { value: 2, label: t('small') }]} />
         </div>
       )
     case 'text':
-      return <textarea className="ghost" rows={3} value={b.text} maxLength={10000} placeholder={t('textPlaceholder')} aria-label={t('bText')} onChange={(e) => onChange({ ...b, text: e.target.value })} />
+      return <Textarea className={cn(GHOST, 'resize-none')} rows={3} value={b.text} maxLength={10000} placeholder={t('textPlaceholder')} aria-label={t('bText')} onChange={(e) => onChange({ ...b, text: e.target.value })} />
     case 'kpis':
       return <Kpis all={entries} range={range} compare={false} />
     case 'insights': {
       const items = insights(entries, range, t, fmt)
       return (
         <>
-          <details>
-            <summary className="small" style={{ cursor: 'pointer', padding: '4px 0' }}>{t('options')}</summary>
-            <div className="opts">
-              <Field label={t('maxMessages')}><input type="number" min={0} max={20} value={b.limit} onChange={(e) => onChange({ ...b, limit: Math.min(20, Math.max(0, Math.floor(+e.target.value) || 0)) })} /></Field>
-            </div>
-          </details>
+          <Folded>
+            <FormField label={t('maxMessages')}><Input type="number" min={0} max={20} value={b.limit} onChange={(e) => onChange({ ...b, limit: Math.min(20, Math.max(0, Math.floor(+e.target.value) || 0)) })} /></FormField>
+          </Folded>
           <InsightList items={b.limit ? items.slice(0, b.limit) : items} />
         </>
       )
     }
     case 'pagebreak':
-      return <div className="break">{t('bPagebreak')}</div>
+      return <FieldSeparator className="my-1 [&_[data-slot=field-separator-content]]:bg-card">{t('bPagebreak')}</FieldSeparator>
     case 'chart':
       return (
         <>
           <Options block={b} onChange={onChange} entries={entries} />
-          <h3 style={{ marginBottom: 8 }}>{b.title || t(CHART_TITLE[b.chart])}</h3>
+          <h3 className="mb-2 font-medium">{b.title || t(CHART_TITLE[b.chart])}</h3>
           <ChartFrame empty={emptyText(b.chart)} legend={<Legend items={legendOf(b, entries, range)} />}>
             {(width, tip) => drawChart(b, entries, range, t, { width, tip, fmt, title: b.title })}
           </ChartFrame>
@@ -274,9 +289,9 @@ function BlockView({ block: b, entries, range, onChange }: { block: Block; entri
       return (
         <>
           <Options block={b} onChange={onChange} entries={entries} />
-          <h3>{b.title || t(TABLES[b.source])}</h3>
-          {table.rows.length ? <DataTable data={shown} /> : <p className="empty">{t('noScrap')}</p>}
-          {table.rows.length > 50 && <p className="muted small">50 / {table.rows.length}</p>}
+          <h3 className="mb-1 font-medium">{b.title || t(TABLES[b.source])}</h3>
+          {table.rows.length ? <DataTable data={shown} /> : <Nothing text={t('noScrap')} />}
+          {table.rows.length > 50 && <p className="mt-2 text-muted-foreground">50 / {table.rows.length}</p>}
         </>
       )
     }
@@ -289,55 +304,43 @@ function Options({ block: b, onChange, entries }: { block: Extract<Block, { type
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
   const columns = b.type === 'table' ? columnsOf(b.source, t) : []
   return (
-    <details>
-      <summary className="small" style={{ cursor: 'pointer', padding: '4px 0' }}>{t('options')}</summary>
-      <div className="opts">
-        <div className="pair">
-          {b.type === 'chart' ? (
-            <Field label={t('chartType')}>
-              <select value={b.chart} onChange={(e) => onChange({ ...b, chart: e.target.value as ChartKind })}>
-                {(Object.keys(CHART_TITLE) as ChartKind[]).map((k) => <option key={k} value={k}>{t(CHART_TITLE[k])}</option>)}
-              </select>
-            </Field>
-          ) : (
-            <Field label={t('tableContent')}>
-              <select value={b.source} onChange={(e) => onChange({ ...b, source: e.target.value as TableSource, columns: [] })}>
-                {(Object.keys(TABLES) as TableSource[]).map((k) => <option key={k} value={k}>{t(TABLES[k])}</option>)}
-              </select>
-            </Field>
-          )}
-          {(b.type === 'table' || HAS_LIMIT(b.chart)) && (
-            <Field label={t('maxRows')}>
-              <input type="number" min={0} max={b.type === 'chart' ? 100 : 5000} value={b.limit} onChange={(e) => onChange({ ...b, limit: Math.min(b.type === 'chart' ? 100 : 5000, Math.max(0, Math.floor(+e.target.value) || 0)) })} />
-            </Field>
-          )}
-        </div>
-        <Field label={t('title')}><input maxLength={200} value={b.title} onChange={(e) => onChange({ ...b, title: e.target.value })} /></Field>
-        {b.type === 'table' && (
-          <fieldset>
-            <legend>{t('columns')}</legend>
-            <div className="set">
-              {columns.map((c) => {
-                const on = b.columns.length ? b.columns : columns.map((x) => x.key)
-                const checked = on.includes(c.key)
-                return (
-                  <label key={c.key} className="check">
-                    <input type="checkbox" checked={checked} disabled={checked && on.length === 1} onChange={() => onChange({ ...b, columns: toggle(on, c.key) })} />{c.label}
-                  </label>
-                )
-              })}
-            </div>
-          </fieldset>
+    <Folded>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {b.type === 'chart' ? (
+          <FormField label={t('chartType')}>
+            <Choose value={b.chart} onChange={(chart) => onChange({ ...b, chart })} options={(Object.keys(CHART_TITLE) as ChartKind[]).map((k) => ({ value: k, label: t(CHART_TITLE[k]) }))} />
+          </FormField>
+        ) : (
+          <FormField label={t('tableContent')}>
+            <Choose value={b.source} onChange={(source) => onChange({ ...b, source, columns: [] })} options={(Object.keys(TABLES) as TableSource[]).map((k) => ({ value: k, label: t(TABLES[k]) }))} />
+          </FormField>
         )}
-        <fieldset>
-          <legend>{t('onlyFabrics')}</legend>
-          <div className="set">
-            {fabrics.map((f) => (
-              <label key={f} className="check"><input type="checkbox" checked={b.fabrics.includes(f)} onChange={() => onChange({ ...b, fabrics: toggle(b.fabrics, f) })} />{f}</label>
-            ))}
-          </div>
-        </fieldset>
+        {(b.type === 'table' || HAS_LIMIT(b.chart)) && (
+          <FormField label={t('maxRows')}>
+            <Input type="number" min={0} max={b.type === 'chart' ? 100 : 5000} value={b.limit} onChange={(e) => onChange({ ...b, limit: Math.min(b.type === 'chart' ? 100 : 5000, Math.max(0, Math.floor(+e.target.value) || 0)) })} />
+          </FormField>
+        )}
       </div>
-    </details>
+      <FormField label={t('title')}><Input maxLength={200} value={b.title} onChange={(e) => onChange({ ...b, title: e.target.value })} /></FormField>
+      {b.type === 'table' && (
+        <CheckSet legend={t('columns')}>
+          {columns.map((c) => {
+            const on = b.columns.length ? b.columns : columns.map((x) => x.key)
+            const checked = on.includes(c.key)
+            return <Check key={c.key} label={c.label} checked={checked} disabled={checked && on.length === 1} onChange={() => onChange({ ...b, columns: toggle(on, c.key) })} />
+          })}
+        </CheckSet>
+      )}
+      <CheckSet legend={t('onlyFabrics')}>
+        {fabrics.map((f) => <Check key={f} label={f} checked={b.fabrics.includes(f)} onChange={() => onChange({ ...b, fabrics: toggle(b.fabrics, f) })} />)}
+      </CheckSet>
+    </Folded>
   )
 }
+
+const CheckSet = ({ legend, children }: { legend: string; children: ReactNode }) => (
+  <FieldSet className="gap-0">
+    <FieldLegend variant="label">{legend}</FieldLegend>
+    <div className="grid max-h-44 grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-4 gap-y-2.5 overflow-y-auto p-0.5">{children}</div>
+  </FieldSet>
+)

@@ -53,7 +53,11 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `src/pages` | One file per screen |
 | `src/lib/stats.ts`, `dates.ts` | All calculations |
 | `src/lib/insights.ts` | Messages, decisions and their thresholds |
-| `src/components/charts.tsx` | All charts |
+| `src/index.css` | Theme: colours, corners, font |
+| `src/components/ui` | shadcn/ui components. Add one with `npx shadcn@latest add <name>` |
+| `src/components/common.tsx` | Pieces shared by the screens, built from those |
+| `design/logo` | The logo as SVG files. `public/favicon.svg` is a copy of `app-icon.svg`; the app draws it in `Mark`, in `common.tsx` |
+| `src/components/charts.tsx` | All charts, also drawn in the PDF and Excel files, so their colours are written there too |
 | `src/lib/i18n.ts` | All texts, one line per string in the three languages |
 | `src/lib/export.ts` | PDF and Excel files |
 | `server/app.ts` | API routes |

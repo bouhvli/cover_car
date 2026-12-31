@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { useApp } from '../app'
 import type { Entry } from '../lib/types'
 import { api, codeOf } from '../lib/api'
@@ -6,11 +7,25 @@ import { errorText } from '../lib/i18n'
 import { today } from '../lib/dates'
 import { parseQty } from '../lib/quantity'
 import { sum } from '../lib/stats'
-import { DateInput, Field, Icon, IconButton } from '../components/ui'
+import { Choose, DateInput, Filters, FormField, IconButton, Nothing, NUM, PageHeader, SearchInput } from '../components/common'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardFooter } from '@/components/ui/card'
+import { FieldError } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
 type Col = 'date' | 'of' | 'fabric' | 'qty'
 const COLS: Col[] = ['date', 'of', 'fabric', 'qty']
 const PAGE = 100
+
+// On a phone each entry becomes a two-line row, with the name of each value above it: date and fabric, then OF and quantity.
+const GRID =
+  'max-md:[&_thead]:hidden max-md:[&_tbody]:block max-md:[&_td]:block max-md:[&_td]:p-0.5 max-md:[&_td]:before:block max-md:[&_td]:before:pl-2.5 max-md:[&_td]:before:text-xs max-md:[&_td]:before:text-muted-foreground max-md:[&_td]:before:content-[attr(data-label)]'
+const ROW = 'max-md:grid max-md:grid-cols-[1fr_1fr_2.75rem] max-md:py-2'
+/** A field that only looks like one when it is used. */
+const QUIET = 'border-transparent bg-transparent shadow-none hover:border-input'
 
 export function Entries() {
   const { t, fmt, data, setData, reload, toast, fail } = useApp()
@@ -61,40 +76,36 @@ export function Entries() {
 
   return (
     <>
-      <div className="head"><h1>{t('data')}</h1></div>
-      <p className="muted keys">{t('editHint')}</p>
-      <div className="filterbar" role="search">
-        <Field label={t('search')} className={'search wide' + (search.trim() ? ' on' : '')}><Icon name="search" /><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} /></Field>
-        <Field label={t('fabric')} className={'wide' + (fabric ? ' on' : '')}>
-          <select value={fabric} onChange={(e) => setFabric(e.target.value)}>
-            <option value="">{t('all')}</option>
-            {data.fabrics.map((f) => <option key={f.id}>{f.reference}</option>)}
-          </select>
-        </Field>
-        <Field label={t('from')} className={from && 'on'}><DateInput optional value={from} onCommit={setFrom} /></Field>
-        <Field label={t('to')} className={to && 'on'}><DateInput optional value={to} onCommit={setTo} /></Field>
-      </div>
-      <div className="found">
-        <span role="status">{t('rowsShown', { n: rows.length, x: fmt.num(sum(rows)) })}</span>
-        {filtered && <button className="link" onClick={clear}>{t('clearFilters')}</button>}
-      </div>
-
-      <section className="panel grid-panel">
-        <div className="scroll">
-          <table className="grid">
-            <thead>
-              <tr>
+      <PageHeader
+        title={t('data')} note={t('editHint')} noteOnPhone={false}
+        onClear={!!filtered && clear}
+        filters={
+          <Filters role="search">
+            <FormField label={t('search')} className="col-span-full md:w-60!"><SearchInput value={search} onChange={setSearch} /></FormField>
+            <FormField label={t('fabric')} className="col-span-full md:w-36!">
+              <Choose value={fabric} onChange={setFabric} options={[{ value: '', label: t('all') }, ...data.fabrics.map((f) => ({ value: f.reference, label: f.reference }))]} />
+            </FormField>
+            <FormField label={t('from')}><DateInput optional value={from} onCommit={setFrom} /></FormField>
+            <FormField label={t('to')}><DateInput optional value={to} onCommit={setTo} /></FormField>
+          </Filters>
+        }
+      />
+      <Card className="gap-0 py-0">
+        <CardContent className="px-2 md:px-4">
+          <Table className={GRID}>
+            <TableHeader>
+              <TableRow>
                 {COLS.map((c) => (
-                  <th key={c} scope="col" className={c === 'qty' ? 'num' : undefined} aria-sort={sort.col === c ? (sort.asc ? 'ascending' : 'descending') : undefined}>
-                    <button onClick={() => setSort({ col: c, asc: sort.col === c ? !sort.asc : c !== 'date' && c !== 'qty' })}>
-                      {t(HEAD[c])}<span aria-hidden="true">{sort.col === c ? (sort.asc ? '↑' : '↓') : ''}</span>
-                    </button>
-                  </th>
+                  <TableHead key={c} scope="col" className={c === 'qty' ? NUM : undefined} aria-sort={sort.col === c ? (sort.asc ? 'ascending' : 'descending') : undefined}>
+                    <Button variant="ghost" size="sm" className={c === 'qty' ? undefined : '-ml-0.5'} onClick={() => setSort({ col: c, asc: sort.col === c ? !sort.asc : c !== 'date' && c !== 'qty' })}>
+                      {t(HEAD[c])}{sort.col === c && (sort.asc ? <ArrowUpIcon /> : <ArrowDownIcon />)}
+                    </Button>
+                  </TableHead>
                 ))}
-                <th><span className="sr">{t('action')}</span></th>
-              </tr>
-            </thead>
-            <tbody>
+                <TableHead><span className="sr-only">{t('action')}</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               <NewRow
                 onAdded={(e) => {
                   setData((d) => ({ ...d, entries: [e, ...d.entries] }))
@@ -104,30 +115,23 @@ export function Entries() {
                 }}
               />
               {rows.slice(0, limit).map((e) => (
-                <tr key={e.id}>
+                <TableRow key={e.id} className={ROW}>
                   <Cell col="date" entry={e} save={save} />
                   <Cell col="of" entry={e} save={save} />
                   <Cell col="fabric" entry={e} save={save} />
                   <Cell col="qty" entry={e} save={save} />
-                  <td className="act"><IconButton icon="trash" label={t('deleteRow', { x: e.of })} onClick={() => remove(e)} /></td>
-                </tr>
+                  <TableCell className="p-1 text-right max-md:col-start-3 max-md:row-span-2 max-md:row-start-1 max-md:self-center max-md:before:hidden!"><IconButton icon={Trash2Icon} label={t('deleteRow', { x: e.of })} onClick={() => remove(e)} /></TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
-        {!rows.length && (
-          <div className="empty">
-            <p>{t(filtered ? 'noMatch' : 'noEntries')}</p>
-            {filtered && <button className="btn" onClick={clear}>{t('clearFilters')}</button>}
-          </div>
-        )}
-        {rows.length > 0 && (
-          <div className="gridfoot">
-            <strong>{t('rowsShown', { n: rows.length, x: fmt.num(sum(rows)) })}</strong>
-            {rows.length > limit && <button className="btn" onClick={() => setLimit(limit + PAGE)}>{t('showMore')}</button>}
-          </div>
-        )}
-      </section>
+            </TableBody>
+          </Table>
+        </CardContent>
+        {!rows.length && <Nothing text={t(filtered ? 'noMatch' : 'noEntries')}>{filtered && <Button variant="outline" onClick={clear}>{t('clearFilters')}</Button>}</Nothing>}
+        <CardFooter className="justify-between gap-3 border-t py-3! md:px-6">
+          <span role="status" className="font-medium tabular-nums">{t('rowsShown', { n: rows.length, x: fmt.num(sum(rows)) })}</span>
+          {rows.length > limit && <Button variant="outline" onClick={() => setLimit(limit + PAGE)}>{t('showMore')}</Button>}
+        </CardFooter>
+      </Card>
     </>
   )
 }
@@ -185,17 +189,17 @@ function Cell({ col, entry, save }: { col: Col; entry: Entry; save: (id: number,
 
   const common = { 'data-col': col, 'aria-label': label, onKeyDown }
   return (
-    <td data-label={label.split(',')[0]}>
+    <TableCell data-label={label.split(',')[0]} className="p-1">
       {col === 'fabric' ? (
-        <select {...common} value={draft} onChange={(e) => { setDraft(e.target.value); void commit(e.target.value) }}>
-          {data.fabrics.filter((f) => f.active || f.id === entry.fabricId).map((f) => <option key={f.id} value={f.id}>{f.reference}</option>)}
-        </select>
+        <NativeSelect {...common} className="w-full [&>select]:border-transparent [&>select]:bg-transparent [&>select]:shadow-none [&>select]:hover:border-input" value={draft} onChange={(e) => { setDraft(e.target.value); void commit(e.target.value) }}>
+          {data.fabrics.filter((f) => f.active || f.id === entry.fabricId).map((f) => <NativeSelectOption key={f.id} value={f.id}>{f.reference}</NativeSelectOption>)}
+        </NativeSelect>
       ) : col === 'date' ? (
-        <DateInput key={refused} {...common} value={entry.date} onCommit={commit} />
+        <DateInput key={refused} {...common} className={QUIET} value={entry.date} onCommit={commit} />
       ) : (
-        <input
+        <Input
           {...common}
-          className={col === 'qty' ? 'qty' : undefined}
+          className={cn(QUIET, col === 'qty' && 'tabular-nums md:text-right')}
           inputMode={col === 'qty' ? 'decimal' : undefined}
           maxLength={40}
           value={draft}
@@ -205,9 +209,11 @@ function Cell({ col, entry, save }: { col: Col; entry: Entry; save: (id: number,
           onBlur={(e) => void commit(e.target.value)}
         />
       )}
-    </td>
+    </TableCell>
   )
 }
+
+const NEW = 'px-1 py-2 align-top'
 
 function NewRow({ onAdded }: { onAdded: (e: Entry) => void }) {
   const { t, lang, data, project } = useApp()
@@ -247,24 +253,24 @@ function NewRow({ onAdded }: { onAdded: (e: Entry) => void }) {
     if (e.key === 'Enter') { e.preventDefault(); void submit() }
   }
   const props = (col: Col) => ({ 'aria-invalid': !!bad[col], 'aria-label': `${t('newRow')}, ${t(col === 'qty' ? 'qtyNok' : col)}`, onKeyDown })
-  const note = (col: Col) => bad[col] && <span className="error">{bad[col]}</span>
+  const note = (col: Col) => bad[col] && <FieldError role={undefined} className="pt-1 pl-1">{bad[col]}</FieldError>
 
   return (
-    <tr className="new">
-      <td data-label={t('date')}><DateInput {...props('date')} value={date} onCommit={setDate} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ofRef.current?.focus() } }} /></td>
-      <td data-label={t('of')}><input ref={ofRef} value={of} maxLength={40} placeholder={t('of')} onChange={(e) => setOf(e.target.value)} {...props('of')} />{note('of')}</td>
-      <td data-label={t('fabric')}>
-        <select value={fabricId} onChange={(e) => setFabricId(e.target.value)} {...props('fabric')}>
-          <option value="">{t('chooseFabric')}</option>
-          {data.fabrics.filter((f) => f.active).map((f) => <option key={f.id} value={f.id}>{f.reference}</option>)}
-        </select>
+    <TableRow className="bg-accent align-top hover:bg-accent max-md:grid max-md:grid-cols-2 max-md:rounded-md max-md:p-2">
+      <TableCell className={NEW} data-label={t('date')}><DateInput {...props('date')} value={date} onCommit={setDate} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ofRef.current?.focus() } }} /></TableCell>
+      <TableCell className={NEW} data-label={t('of')}><Input ref={ofRef} value={of} maxLength={40} placeholder={t('of')} onChange={(e) => setOf(e.target.value)} {...props('of')} />{note('of')}</TableCell>
+      <TableCell className={NEW} data-label={t('fabric')}>
+        <NativeSelect className="w-full" value={fabricId} onChange={(e) => setFabricId(e.target.value)} {...props('fabric')}>
+          <NativeSelectOption value="">{t('chooseFabric')}</NativeSelectOption>
+          {data.fabrics.filter((f) => f.active).map((f) => <NativeSelectOption key={f.id} value={f.id}>{f.reference}</NativeSelectOption>)}
+        </NativeSelect>
         {note('fabric')}
-      </td>
-      <td data-label={t('qtyNok')}><input className="qty" inputMode="decimal" value={qty} placeholder="0" onChange={(e) => setQty(e.target.value)} {...props('qty')} />{note('qty')}</td>
-      <td className="act">
-        <button className="btn primary" onClick={submit} disabled={busy}><Icon name="plus" />{t('add')}</button>
-        {error && <span className="error" role="alert">{error}</span>}
-      </td>
-    </tr>
+      </TableCell>
+      <TableCell className={NEW} data-label={t('qtyNok')}><Input className="tabular-nums md:text-right" inputMode="decimal" value={qty} placeholder="0" onChange={(e) => setQty(e.target.value)} {...props('qty')} />{note('qty')}</TableCell>
+      <TableCell className={cn(NEW, 'text-right max-md:col-span-full max-md:pt-2! max-md:before:hidden!')}>
+        <Button className="max-md:w-full" onClick={submit} disabled={busy}><PlusIcon />{t('add')}</Button>
+        {error && <FieldError className="pt-1 whitespace-normal">{error}</FieldError>}
+      </TableCell>
+    </TableRow>
   )
 }
